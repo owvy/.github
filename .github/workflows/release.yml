@@ -1,0 +1,61 @@
+# Reusable release: release-please keeps a "Release vX.Y.Z" PR up to date from Conventional Commits.
+# Merging it tags the release, creates a GitHub release, and publishes the released packages to npm
+# with trusted publishing (OIDC, no token; provenance is added automatically).
+#
+# Caller (.github/workflows/release.yml in a package repo; the filename MUST be release.yml,
+# because npm's trusted publisher is configured with the caller's filename):
+#
+#   on: { push: { branches: [main] } }
+#   permissions: { contents: write, pull-requests: write, id-token: write }
+#   jobs:
+#     release:
+#       uses: owvy/.github/.github/workflows/release.yml@main
+#
+# The repo also needs release-please-config.json and .release-please-manifest.json.
+name: Release
+
+on:
+  workflow_call:
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      released: ${{ steps.rp.outputs.releases_created }}
+      paths: ${{ steps.rp.outputs.paths_released }}
+    steps:
+      - id: rp
+        uses: googleapis/release-please-action@v5
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  publish:
+    needs: release-please
+    if: needs.release-please.outputs.released == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing (OIDC) + provenance
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          cache: npm
+      - run: npm i -g npm@latest # trusted publishing needs npm >= 11.5.1
+      - run: npm ci
+      - run: npm test --if-present
+      - run: npm run build --if-present
+      - name: Publish released packages
+        env:
+          PATHS: ${{ needs.release-please.outputs.paths }}
+        run: |
+          for dir in $(echo "$PATHS" | jq -r '.[]'); do
+            echo "Publishing $dir"
+            (cd "$dir" && npm publish --ignore-scripts)
+          done
