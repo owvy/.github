@@ -7,6 +7,10 @@
 #
 #   on: { push: { branches: [main] } }
 #   permissions: { contents: write, pull-requests: write, id-token: write }
+#
+# First publish of a new package must be done by hand (npm publish --access public), because npm
+# only lets you add a trusted publisher to a package that exists. Then on npmjs.com:
+# package → Settings → Trusted publisher → GitHub Actions, repo owvy/<repo>, workflow release.yml.
 #   jobs:
 #     release:
 #       uses: owvy/.github/.github/workflows/release.yml@main
@@ -16,6 +20,11 @@ name: Release
 
 on:
   workflow_call:
+
+# One release run per repo at a time; a newer push waits instead of racing the publish.
+concurrency:
+  group: release-${{ github.repository }}
+  cancel-in-progress: false
 
 jobs:
   release-please:
@@ -28,7 +37,7 @@ jobs:
       paths: ${{ steps.rp.outputs.paths_released }}
     steps:
       - id: rp
-        uses: googleapis/release-please-action@v5
+        uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
@@ -42,6 +51,8 @@ jobs:
       id-token: write # npm trusted publishing (OIDC) + provenance
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 24
