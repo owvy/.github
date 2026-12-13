@@ -2,7 +2,7 @@
 #
 # Caller (.github/workflows/ci.yml in a package repo):
 #
-#   on: { push: { branches: [main] }, pull_request: {} }
+#   on: { push: { branches: [main] }, pull_request: {}, workflow_dispatch: {} }
 #   permissions: { contents: read }
 #   jobs:
 #     ci:
