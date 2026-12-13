@@ -26,9 +26,9 @@ jobs:
 # .github/workflows/pr-title.yml
 name: PR title
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, reopened, synchronize]
-permissions: { pull-requests: read }
+permissions: {}
 jobs:
   title:
     uses: owvy/.github/.github/workflows/pr-title.yml@main
