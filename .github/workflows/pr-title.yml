@@ -4,15 +4,16 @@
 # Caller (.github/workflows/pr-title.yml in a package repo):
 #
 #   on:
-#     pull_request_target:
+#     pull_request:
 #       types: [opened, edited, reopened, synchronize]
 #   permissions: {}
 #   jobs:
 #     title:
 #       uses: owvy/.github/.github/workflows/pr-title.yml@main
 #
-# Plain shell on purpose: no third-party action, no checkout and no token, so it is safe
-# under pull_request_target and isn't blocked by an organization's allowed-actions list.
+# Plain shell on purpose: no third-party action, no checkout and no token, so it isn't blocked
+# by an organization's allowed-actions list. Use pull_request, not pull_request_target: GitHub
+# blocks pull_request_target on public repos by default, and this check needs no secrets.
 # Set each repo's squash-merge default to "Pull request title" so the checked title is the commit.
 name: PR title
 
