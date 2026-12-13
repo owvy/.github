@@ -27,6 +27,10 @@ on:
         description: Run @arethetypeswrong/cli (disable for packages without JS/types, e.g. JSON configs)
         type: boolean
         default: true
+      attw-profile:
+        description: attw profile; use esm-only for packages that intentionally ship ESM only
+        type: string
+        default: node16
       knip:
         description: Run knip (unused files, exports and dependencies)
         type: boolean
@@ -72,11 +76,12 @@ jobs:
         env:
           PACKAGES: ${{ inputs.packages }}
           ATTW: ${{ inputs.attw }}
+          ATTW_PROFILE: ${{ inputs.attw-profile }}
         run: |
           for dir in $(echo "$PACKAGES" | jq -r '.[]'); do
             echo "::group::$dir"
             (cd "$dir" && npx --yes publint --strict && npm pack --dry-run)
-            if [ "$ATTW" = "true" ]; then (cd "$dir" && npx --yes @arethetypeswrong/cli --pack . --profile node16); fi
+            if [ "$ATTW" = "true" ]; then (cd "$dir" && npx --yes @arethetypeswrong/cli --pack . --profile "$ATTW_PROFILE"); fi
             echo "::endgroup::"
           done
       - name: knip
