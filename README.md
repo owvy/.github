@@ -73,6 +73,26 @@ Plus the release-please files. For a single package:
 
 It runs whichever of these scripts exist: `lint`, `typecheck`, `test`, `build`, `test:dist`.
 
+## Changelog for apps
+
+Apps that use [`@owvy/ship`](https://github.com/owvy/ship) (changelog fragments, release media and Slack release posts) add one more caller. It checks each pull request's `changelog/pending/<number>.md` and media, and after a merge folds the fragments into `changelog/HISTORY.md` and commits the result.
+
+```yaml
+# .github/workflows/changelog.yml
+name: Changelog
+on:
+  pull_request:
+  push: { branches: [main], paths: [changelog/pending/**] }
+  workflow_dispatch:
+permissions: { contents: write, pull-requests: read }
+jobs:
+  changelog:
+    uses: owvy/.github/.github/workflows/changelog.yml@main
+    # with: { format: npx --yes prettier@3 --write changelog/HISTORY.md }
+```
+
+Inputs: `ship-version` (default `0`, the newest 0.x) and `format` (a command run on the history after a fold). The fold pushes to the default branch, so a ruleset that requires pull requests there must let GitHub Actions bypass it.
+
 ### One-time setup per package
 
 1. **npm:** the package's **Settings → Trusted Publisher → GitHub Actions**, with organization `owvy`, the repository, and workflow `release.yml`.
