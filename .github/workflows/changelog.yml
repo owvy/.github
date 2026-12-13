@@ -2,7 +2,7 @@
 #
 # On a pull request it checks the PR's fragment (changelog/pending/<number>.md), that it changes no
 # other fragment, and that its release media can be posted. Pull requests opened by bots are skipped.
-# On a push to the default branch it folds merged fragments into changelog/HISTORY.md and commits
+# On a push to the default branch it builds changelog/HISTORY.md from merged fragments and commits
 # the result with the github-actions bot.
 #
 # Caller (.github/workflows/changelog.yml in an app repo):
@@ -16,8 +16,8 @@
 #     changelog:
 #       uses: owvy/.github/.github/workflows/changelog.yml@main
 #
-# The fold pushes straight to the default branch, so a ruleset that requires pull requests there
-# must let github-actions bypass it, or the fold fails to push.
+# The build pushes straight to the default branch, so a ruleset that requires pull requests there
+# must let github-actions bypass it, or the build fails to push.
 name: Changelog
 
 on:
@@ -28,7 +28,7 @@ on:
         type: string
         default: "0"
       format:
-        description: Command to format changelog/HISTORY.md after a fold (e.g. "npx --yes prettier@3 --write changelog/HISTORY.md"); empty to skip
+        description: Command to format changelog/HISTORY.md after a build (e.g. "npx --yes prettier@3 --write changelog/HISTORY.md"); empty to skip
         type: string
         default: ""
 
@@ -58,8 +58,8 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: npx --yes "@owvy/ship@$SHIP_VERSION" changelog check "$PR_NUMBER" "$BASE_SHA" "$HEAD_SHA"
 
-  fold:
-    name: Fold merged fragments
+  build:
+    name: Build the changelog history
     if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -78,11 +78,11 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - name: Fold
+      - name: Build
         env:
           SHIP_VERSION: ${{ inputs.ship-version }}
           GITHUB_TOKEN: ${{ github.token }}
-        run: npx --yes "@owvy/ship@$SHIP_VERSION" changelog fold
+        run: npx --yes "@owvy/ship@$SHIP_VERSION" changelog build
       - name: Format
         if: ${{ !cancelled() && inputs.format != '' }}
         env:
