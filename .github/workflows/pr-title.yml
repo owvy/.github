@@ -6,39 +6,39 @@
 #   on:
 #     pull_request_target:
 #       types: [opened, edited, reopened, synchronize]
-#   permissions: { pull-requests: read }
+#   permissions: {}
 #   jobs:
 #     title:
 #       uses: owvy/.github/.github/workflows/pr-title.yml@main
+#
+# Plain shell on purpose: no third-party action, no checkout and no token, so it is safe
+# under pull_request_target and isn't blocked by an organization's allowed-actions list.
+# Set each repo's squash-merge default to "Pull request title" so the checked title is the commit.
 name: PR title
 
 on:
   workflow_call:
 
-permissions:
-  pull-requests: read
+permissions: {}
 
 jobs:
   conventional:
     runs-on: ubuntu-latest
     steps:
-      - uses: amannn/action-semantic-pull-request@v6
+      - name: Check Conventional Commits title
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          types: |
-            feat
-            fix
-            perf
-            refactor
-            docs
-            test
-            build
-            ci
-            chore
-            deps
-            revert
-          subjectPattern: ^(?![A-Z]).+$
-          subjectPatternError: 'Start the description with a lowercase letter, e.g. "feat: add timeout option".'
-          validateSingleCommit: true
-          validateSingleCommitMatchesPrTitle: true
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          types='feat|fix|perf|refactor|docs|test|build|ci|chore|deps|revert'
+          pattern="^(${types})(\([a-z0-9._/-]+\))?!?: [^A-Z[:space:]].*$"
+          if printf '%s' "$TITLE" | grep -Eq "$pattern"; then
+            echo "OK: $TITLE"
+            exit 0
+          fi
+          {
+            echo "::error title=PR title::Not a Conventional Commits title."
+            printf 'Got: %s\n' "$TITLE"
+            echo "Use '<type>(<optional scope>): <lowercase description>', e.g. 'feat: add timeout option'."
+            echo "Types: ${types//|/, }"
+          } >&2
+          exit 1

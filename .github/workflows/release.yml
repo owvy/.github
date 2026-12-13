@@ -1,12 +1,18 @@
 # Reusable release: release-please keeps a "Release vX.Y.Z" PR up to date from Conventional Commits.
 # Merging it tags the release, creates a GitHub release, and publishes the released packages to npm
-# with trusted publishing (OIDC, no token; provenance is added automatically).
+# with trusted publishing (OIDC, no token; provenance is added automatically), staged for approval by default.
 #
 # Caller (.github/workflows/release.yml in a package repo; the filename MUST be release.yml,
 # because npm's trusted publisher is configured with the caller's filename):
 #
 #   on: { push: { branches: [main] } }
 #   permissions: { contents: write, pull-requests: write, id-token: write }
+#
+# First publish of a new package must be done by hand (npm publish --access public), because npm
+# only lets you add a trusted publisher to a package that exists. Then on npmjs.com:
+# package → Settings → Trusted publisher → GitHub Actions, repo owvy/<repo>, workflow release.yml.
+# Releases are staged by default: approve each one on npmjs.com or with `npm stage approve <stage-id>`.
+# Pass `with: { staged: false }` (and allow direct publishing on npm) to publish immediately.
 #   jobs:
 #     release:
 #       uses: owvy/.github/.github/workflows/release.yml@main
@@ -16,6 +22,16 @@ name: Release
 
 on:
   workflow_call:
+    inputs:
+      staged:
+        description: Stage the release on npm (npm stage publish) so a maintainer approves it with 2FA, instead of publishing directly
+        type: boolean
+        default: true
+
+# One release run per repo at a time; a newer push waits instead of racing the publish.
+concurrency:
+  group: release-${{ github.repository }}
+  cancel-in-progress: false
 
 jobs:
   release-please:
@@ -28,7 +44,7 @@ jobs:
       paths: ${{ steps.rp.outputs.paths_released }}
     steps:
       - id: rp
-        uses: googleapis/release-please-action@v5
+        uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
@@ -42,6 +58,8 @@ jobs:
       id-token: write # npm trusted publishing (OIDC) + provenance
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -54,8 +72,14 @@ jobs:
       - name: Publish released packages
         env:
           PATHS: ${{ needs.release-please.outputs.paths }}
+          STAGED: ${{ inputs.staged }}
         run: |
           for dir in $(echo "$PATHS" | jq -r '.[]'); do
-            echo "Publishing $dir"
-            (cd "$dir" && npm publish --ignore-scripts)
+            if [ "$STAGED" = "true" ]; then
+              echo "Staging $dir (approve it on npmjs.com or with: npm stage approve <stage-id>)"
+              (cd "$dir" && npm stage publish --ignore-scripts)
+            else
+              echo "Publishing $dir"
+              (cd "$dir" && npm publish --ignore-scripts)
+            fi
           done

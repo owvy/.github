@@ -49,6 +49,8 @@ jobs:
         node: ${{ fromJSON(inputs.node-versions) }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
@@ -66,6 +68,8 @@ jobs:
     needs: check
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -80,10 +84,10 @@ jobs:
         run: |
           for dir in $(echo "$PACKAGES" | jq -r '.[]'); do
             echo "::group::$dir"
-            (cd "$dir" && npx --yes publint --strict && npm pack --dry-run)
-            if [ "$ATTW" = "true" ]; then (cd "$dir" && npx --yes @arethetypeswrong/cli --pack . --profile "$ATTW_PROFILE"); fi
+            (cd "$dir" && npx --yes publint@0 --strict && npm pack --dry-run)
+            if [ "$ATTW" = "true" ]; then (cd "$dir" && npx --yes @arethetypeswrong/cli@0 --pack . --profile "$ATTW_PROFILE"); fi
             echo "::endgroup::"
           done
       - name: knip
         if: inputs.knip
-        run: npx --yes knip
+        run: npx --yes knip@6
