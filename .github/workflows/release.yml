@@ -18,7 +18,8 @@
 #       uses: owvy/.github/.github/workflows/release.yml@main
 #
 # The repo also needs release-please-config.json and .release-please-manifest.json, and its
-# .github/workflows/ci.yml must accept workflow_dispatch so CI can run on the release PR.
+# .github/workflows/ci.yml and pr-title.yml must accept workflow_dispatch so their required
+# checks run on the release PR.
 name: Release
 
 on:
@@ -52,12 +53,14 @@ jobs:
           manifest-file: .release-please-manifest.json
       # Pushes made with GITHUB_TOKEN don't trigger workflows, so the release PR would never get
       # its required CI checks. workflow_dispatch is the exception: run the caller's ci.yml on it.
-      - name: Run CI on the release PR
+      - name: Run CI and the PR title check on the release PR
         if: steps.rp.outputs.pr
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ fromJSON(steps.rp.outputs.pr).headBranchName }}
-        run: gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+        run: |
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+          gh workflow run pr-title.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
 
   publish:
     needs: release-please
