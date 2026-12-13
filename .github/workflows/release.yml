@@ -54,11 +54,16 @@ jobs:
       # Pushes made with GITHUB_TOKEN don't trigger workflows, so the release PR would never get
       # its required CI checks. workflow_dispatch is the exception: run the caller's ci.yml on it.
       - name: Run CI and the PR title check on the release PR
-        if: steps.rp.outputs.pr
+        if: steps.rp.outputs.pr != ''
         env:
           GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ fromJSON(steps.rp.outputs.pr).headBranchName }}
+          PR_JSON: ${{ steps.rp.outputs.pr }}
         run: |
+          BRANCH=$(printf '%s' "$PR_JSON" | jq -r '.headBranchName // empty' 2>/dev/null || true)
+          if [ -z "$BRANCH" ]; then
+            echo "No release PR was created or updated; nothing to run."
+            exit 0
+          fi
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
           gh workflow run pr-title.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
 
