@@ -1,0 +1,110 @@
+# Reusable changelog workflow for apps that use @owvy/ship.
+#
+# On a pull request it checks the PR's fragment (changelog/pending/<number>.md), that it changes no
+# other fragment, and that its release media can be posted. Pull requests opened by bots are skipped.
+# On a push to the default branch it builds changelog/HISTORY.md from merged fragments and commits
+# the result with the github-actions bot.
+#
+# The app lists @owvy/ship in devDependencies (its ship.config.ts imports it); the workflow runs
+# `npm ci --ignore-scripts` and the version the lockfile pins.
+#
+# Caller (.github/workflows/changelog.yml in an app repo):
+#
+#   on:
+#     pull_request:
+#     push: { branches: [main], paths: [changelog/pending/**] }
+#     workflow_dispatch:
+#   permissions: { contents: write, pull-requests: read }
+#   jobs:
+#     changelog:
+#       uses: owvy/.github/.github/workflows/changelog.yml@main
+#
+# The build pushes straight to the default branch, so a ruleset that requires pull requests there
+# must let github-actions bypass it, or the build fails to push.
+name: Changelog
+
+on:
+  workflow_call:
+    inputs:
+      format:
+        description: Command to format changelog/HISTORY.md after a build (e.g. "npx --yes prettier@3 --write changelog/HISTORY.md"); empty to skip
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Changelog fragment
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      # The app's ship.config.ts imports @owvy/ship, so it runs the version its lockfile pins.
+      - name: Install
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check the fragment and media
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: npx --no-install owvy-ship changelog check "$PR_NUMBER" "$BASE_SHA" "$HEAD_SHA"
+
+  build:
+    name: Build the changelog history
+    if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: read # PR titles and merge times, in private repos
+    concurrency:
+      group: changelog-history-${{ github.repository }}
+      cancel-in-progress: false
+    steps:
+      # Only the trusted default branch is checked out with this write token.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: npx --no-install owvy-ship changelog build
+      - name: Format
+        if: ${{ !cancelled() && inputs.format != '' }}
+        env:
+          FORMAT: ${{ inputs.format }}
+        run: |
+          if git diff --quiet -- changelog/; then exit 0; fi
+          bash -c "$FORMAT"
+      - name: Commit
+        if: ${{ !cancelled() }}
+        env:
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if git diff --quiet -- changelog/; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A changelog/
+          git commit -m "docs: record merged PRs in production history"
+          # Another merge may have landed while this ran.
+          for attempt in 1 2 3; do
+            git push && exit 0
+            git pull --rebase origin "$BRANCH"
+          done
+          exit 1
