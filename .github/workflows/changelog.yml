@@ -5,6 +5,9 @@
 # On a push to the default branch it builds changelog/HISTORY.md from merged fragments and commits
 # the result with the github-actions bot.
 #
+# The app lists @owvy/ship in devDependencies (its ship.config.ts imports it); the workflow runs
+# `npm ci --ignore-scripts` and the version the lockfile pins.
+#
 # Caller (.github/workflows/changelog.yml in an app repo):
 #
 #   on:
@@ -23,10 +26,6 @@ name: Changelog
 on:
   workflow_call:
     inputs:
-      ship-version:
-        description: "@owvy/ship version or range to run"
-        type: string
-        default: "0"
       format:
         description: Command to format changelog/HISTORY.md after a build (e.g. "npx --yes prettier@3 --write changelog/HISTORY.md"); empty to skip
         type: string
@@ -50,13 +49,15 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      # The app's ship.config.ts imports @owvy/ship, so it runs the version its lockfile pins.
+      - name: Install
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Check the fragment and media
         env:
-          SHIP_VERSION: ${{ inputs.ship-version }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: npx --yes "@owvy/ship@$SHIP_VERSION" changelog check "$PR_NUMBER" "$BASE_SHA" "$HEAD_SHA"
+        run: npx --no-install owvy-ship changelog check "$PR_NUMBER" "$BASE_SHA" "$HEAD_SHA"
 
   build:
     name: Build the changelog history
@@ -78,11 +79,12 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      - name: Install
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Build
         env:
-          SHIP_VERSION: ${{ inputs.ship-version }}
           GITHUB_TOKEN: ${{ github.token }}
-        run: npx --yes "@owvy/ship@$SHIP_VERSION" changelog build
+        run: npx --no-install owvy-ship changelog build
       - name: Format
         if: ${{ !cancelled() && inputs.format != '' }}
         env:
