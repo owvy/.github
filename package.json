@@ -1,0 +1,15 @@
+{
+  "name": "owvy-dotgithub",
+  "private": true,
+  "description": "Formatting check for the owvy/.github workflows and docs (not published)",
+  "type": "module",
+  "prettier": "@owvy/config/prettier",
+  "scripts": {
+    "lint": "prettier --check .",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@owvy/config": "^0.2.0",
+    "prettier": "^3.10.2"
+  }
+}

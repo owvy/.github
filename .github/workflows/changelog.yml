@@ -29,7 +29,7 @@ on:
       format:
         description: Command to format changelog/HISTORY.md after a build (e.g. "npx --yes prettier@3 --write changelog/HISTORY.md"); empty to skip
         type: string
-        default: ""
+        default: ''
 
 permissions:
   contents: read

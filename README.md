@@ -6,6 +6,8 @@ Org-wide defaults for every owvy repository:
 - `CONTRIBUTING.md`, `SECURITY.md`, issue and PR templates: used by every repo that doesn't define its own.
 - **Reusable workflows** in [`.github/workflows`](./.github/workflows).
 
+This repo checks its own formatting with the shared `@owvy/config` Prettier style (`npm run lint`, fix with `npm run format`), like every owvy package.
+
 ## Using the workflows in a package repo
 
 Add three small files. Each calls the shared workflow, so improving CI here improves every repo.
