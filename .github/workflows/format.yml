@@ -1,0 +1,25 @@
+# This repo's own check: workflows, templates and Markdown must match the shared
+# @owvy/config Prettier style, the same `prettier --check .` every owvy package runs.
+name: Format
+
+on:
+  push: { branches: [main] }
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  prettier:
+    name: Prettier
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
